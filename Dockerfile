@@ -1,17 +1,15 @@
-FROM python:3.8-slim
+FROM python:3.11-slim
 
-# set work directory
 WORKDIR /app
 
-# install dependencies
-# RUN pip install --upgrade pip
-COPY ./requirements.txt requirements.txt
-RUN pip install -r requirements.txt
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m nltk.downloader -d /usr/local/share/nltk_data stopwords
 
-# Copy files/folders
-COPY . .
+COPY app.py text_classifier.py movie_sentiment_model_parameters.json ./
+COPY static ./static
+COPY templates ./templates
 
-EXPOSE 5000
+EXPOSE 5001
 
-CMD [ "flask", "run","--host","0.0.0.0","--port","5001"]
-
+CMD ["gunicorn", "--bind", "0.0.0.0:5001", "app:create_app()"]

@@ -1,64 +1,53 @@
-from flask import Flask, request, render_template, jsonify
-import random
+"""Web app that classifies movie reviews as positive or negative."""
+
+from pathlib import Path
+
+from flask import Flask, jsonify, render_template, request
 
 import text_classifier
+
+MODEL = Path(__file__).parent / 'movie_sentiment_model_parameters.json'
+
+# reviews scoring below this are shown as angry instead of annoyed
+ANGRY_THRESHOLD = -5
+
+
+def choose_reaction(score):
+    """
+    Pick how the face reacts to a review
+    :param score: log odds that the review is positive
+    :return: mood (a css class) and message
+    """
+    if score > 0:
+        return 'happy', 'Awesome! Glad you enjoyed it!'
+    if score > ANGRY_THRESHOLD:
+        return 'annoyed', "Sorry you didn't enjoy that movie..."
+    return 'angry', "I agree. Let's demand a refund!"
 
 
 def create_app():
     """
-    App Creation factor
+    App creation factory
     :return: flask app ready to be deployed
     """
     app = Flask(__name__)
-
-    logprior, loglikelihood = load_model()
+    logprior, loglikelihood = text_classifier.load_model(MODEL)
 
     @app.route('/', methods=['GET'])
     def main():
         return render_template('index.html')
 
-    @app.route('/hello')
-    def hello():
-        return 'Hello, World!'
-
     @app.route('/predict', methods=['POST'])
     def predict_review():
-        # Get the review from the form data
-        review_text = request.json.get('review')
+        data = request.get_json(silent=True)
+        review = data.get('review') if isinstance(data, dict) else None
 
-        classification = text_classifier.naive_bayes_predict(
-            review_text, logprior, loglikelihood)
+        if not isinstance(review, str) or not review.strip():
+            return jsonify({'error': 'Please write a review first.'}), 400
 
-        if classification == 0:
-            mood = "happy"
-            prediction = "Awesome! Glad you enjoyed it !"
-        else:
-            # Randomly choose a negative sentiment: annoyed or sad
-            options = [0, 1]
-            weights = [0.8, 0.2]
+        score = text_classifier.score_review(review, logprior, loglikelihood)
+        mood, prediction = choose_reaction(score)
 
-            chosen_option = random.choices(options, weights=weights, k=1)[0]
-
-            if chosen_option == 0:
-                mood = "annoyed"
-                prediction = "Sorry you didnt enjoy that movie..."
-            else:
-                mood = "angry"
-                prediction = "I agree. Lets demand a refund!"
-
-        # return render_template(
-        #     'index.html', prediction=prediction, mood=mood)
         return jsonify({'prediction': prediction, 'mood': mood})
 
     return app
-
-
-def load_model():
-    """
-    Load model and return the values needed nicely
-    :return: logprior and loglikelihood
-    """
-    model = text_classifier.load_model("movie_sentiment_model_parameters.json")
-    logprior = model['logprior']
-    loglikelihood = model['loglikelihood']
-    return logprior, loglikelihood

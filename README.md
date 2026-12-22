@@ -1,45 +1,61 @@
 # Movie Review Sentiment Analysis
 
-[Notebook](movie-review.ipynb)  
-[Flask App](app.py)
+A Naive Bayes classifier written from scratch, served as a Flask app in Docker. Type a movie review and the face reacts to how you felt about it.
 
-## Description
-This Flask app deploys a Naive Bayes classifier model built from scratch, to Docker to be used for instant-classification of inputted reviews.
+**85.3% accuracy on 4,920 reviews it had never seen**, after training on 19,680.
 
-A model working in a Jupyter notebook is only 10% of the battle when it comes to full-stack Data Science & MLOps. I deploy a model e2e.
+| Positive | Negative | Very negative |
+| :-: | :-: | :-: |
+| ![Happy face](demo-media/movie-sentiment-positive.gif) | ![Annoyed face](demo-media/movie-sentiment-negative-sad.gif) | ![Angry face](demo-media/movie-sentiment-negative-angry.gif) |
 
-## Goals
-* ML Model deployment e2e 
-* Docker Deployment
-* Flask app deployment
-* Software Engineer a usable, interactive app beyond just deployment and classification
-  * Interactive animations based on classified sentiment
-  * Sleek, attractive design
-* Get hands-on experience applying a Naive Bayes classifier by making it from scratch
+## How it works
 
-# Demo
+1. **Clean:** remove HTML, punctuation and stopwords, then reduce each word to its stem.
+2. **Train:** count how often each word appears in positive and negative reviews, and turn the counts into a weight per word, with add-one smoothing.
+3. **Score:** add up the weights of the words in a new review. Above zero is positive, and a very low score gets the angry face.
 
-### positive
-![positive.png](demo-media/movie-sentiment-positive.gif)
+The training and scoring code uses only the Python standard library. NLTK supplies the stopword list and the stemmer, and scikit-learn is used only to split the data and measure the results.
 
-### negative (sad)
-![negative-sad.png](demo-media/movie-sentiment-negative-sad.gif)
+## Results
 
-### negative (angry)
-![negative-angry.png](demo-media/movie-sentiment-negative-angry.gif)
+| | Precision | Recall | F1 | Reviews |
+| :-- | --: | --: | --: | --: |
+| Negative | 0.837 | 0.873 | 0.855 | 2,431 |
+| Positive | 0.870 | 0.834 | 0.852 | 2,489 |
 
+![Confusion matrix](confusion_matrix.png)
 
-# Results
-With a balanced dataset of exactly 50% positive and 50% negative class (feeds into the Naive prior probability) and 
-a custom NB model, we get weak results. Of course major improvements can be made by leveraging more powerful models 
-that don't have the inherent naivety of prior probabilities.
+The classes are close to evenly split, so always guessing "positive" would score about 51%. Duplicate reviews were removed before splitting, so no review appears in both training and test data.
 
-![image.png](confusion_matrix.png)
+**Main limitation:** the model scores each word on its own, so it misses negation. "Not a wonderful film, and not brilliant" is classified as positive. Counting word pairs, or using a model that reads words in context, would be the next step.
 
+## Run it
 
-# References:
-Face Emoji with Emotion 
-https://codepen.io/benjyring/pen/YmPRZx
+```bash
+docker compose up --build
+```
 
-Contact Form UI
-https://codepen.io/krisantuswanandi/pen/KxrgeZ
+Then open http://localhost:5001.
+
+To retrain the model or run the tests:
+
+```bash
+pip install -r requirements-dev.txt
+python train.py
+pytest
+```
+
+## What's in this repo
+
+| File | What it is |
+| :-- | :-- |
+| [`text_classifier.py`](text_classifier.py) | The classifier |
+| [`train.py`](train.py) | Trains, evaluates and saves the model |
+| [`app.py`](app.py) | The Flask app |
+| [`movie-review.ipynb`](movie-review.ipynb) | Walkthrough of the data, the model and its mistakes |
+| [`tests/`](tests) | Tests for the app and classifier |
+
+## Credits
+
+* Animated face: [benjyring on CodePen](https://codepen.io/benjyring/pen/YmPRZx)
+* Form design: [krisantuswanandi on CodePen](https://codepen.io/krisantuswanandi/pen/KxrgeZ)
